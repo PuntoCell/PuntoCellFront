@@ -1,18 +1,33 @@
-# Punto Cell – Reparaciones (React + Vite + Tailwind + MUI)
+# PuntoCell — Frontend
 
-## Stack
-- **React 18** + **Vite 5**
-- **Tailwind CSS v3** (utilidades de layout y espaciado)
-- **MUI v6** (componentes: tablas, modales, botones, chips, etc.)
-- **React Router v6**
+Aplicación web para la gestión integral de un taller de reparación de celulares. Proyecto de tesis universitaria.
 
 ---
 
-## Instalación
+## Stack
+
+| Tecnología | Versión |
+|------------|---------|
+| React | 19.2 |
+| Vite | 8.0 |
+| MUI (Material-UI) | 7.x |
+| Tailwind CSS | 4.x |
+| React Router | 7.x |
+
+---
+
+## Requisitos previos
+
+- Node.js 18+
+- Backend `PuntoCell_API` corriendo en `http://localhost:3000`
+
+---
+
+## Instalación y desarrollo
 
 ```bash
 npm install
-npm run dev
+npm run dev       # Vite en http://localhost:5173
 ```
 
 ---
@@ -21,18 +36,19 @@ npm run dev
 
 ```
 src/
-├── mockup/
-│   └── mockData.js          ← ⚠️ BORRAR al conectar backend real
-├── services/
-│   └── api.js               ← Capa de servicios (switch mock/real aquí)
 ├── context/
-│   └── AuthContext.jsx      ← Sesión del usuario
+│   └── AuthContext.jsx          ← Sesión JWT (cookie httpOnly)
+├── services/
+│   └── api.js                   ← Capa de servicios — todos los fetch al backend
 ├── hooks/
-│   ├── useOrdenes.js        ← Estado global de órdenes + filtros
-│   ├── useCatalogos.js      ← Carga catálogos (tipos, marcas, localidades…)
-│   └── usePermisos.js       ← Sistema de permisos por rol
+│   ├── useOrdenes.js            ← Estado global de órdenes + filtros + métricas
+│   ├── useCatalogos.js          ← Catálogos: tipos, marcas, modelos, localidades
+│   └── usePermisos.js           ← Permisos por rol
 ├── pages/
-│   └── ReparacionesPage.jsx ← Página principal (orquestador)
+│   ├── ReparacionesPage.jsx     ← Página principal (orquestador)
+│   ├── LoginPage.jsx
+│   ├── ForgotPasswordPage.jsx
+│   └── ResetPasswordPage.jsx
 └── components/
     ├── layout/
     │   ├── Navbar.jsx
@@ -45,54 +61,83 @@ src/
     │   ├── TablaReparaciones.jsx
     │   └── EstadoChip.jsx
     └── modals/
-        ├── ModalReparacion.jsx       ← Nueva/Editar orden
+        ├── ModalReparacion.jsx          ← Crear / Editar / Ver detalle de orden
         ├── ModalRegistroCliente.jsx
-        └── ModalRegistroDispositivo.jsx
+        ├── ModalRegistroDispositivo.jsx
+        ├── ModalBuscarCliente.jsx
+        └── ModalBuscarDispositivo.jsx
 ```
 
 ---
 
-## Cómo pasar al backend real
+## Autenticación
 
-### 1. `src/services/api.js`
-Cambiar el flag:
+La sesión se maneja mediante una cookie `jwt_punto_cell` (httpOnly, firmada) que el backend emite al hacer login. Todos los requests incluyen `credentials: 'include'` automáticamente.
+
+El objeto `usuario` disponible en `AuthContext` tiene la forma:
+
 ```js
-const USE_MOCK = false  // ← era true
+{ Id, Nombre, Apellido, UsuarioEmpleado, Email, IdRol, IdSucursal, ... }
 ```
-Luego completar las funciones `fetchApi` con los endpoints reales.
-
-### 2. `src/context/AuthContext.jsx`
-Cambiar el flag:
-```js
-const USE_MOCK_AUTH = false  // ← era true
-```
-El contexto leerá las cookies reales (`user`, `userID`, `rol`).
-
-### 3. Eliminar `src/mockup/mockData.js`
-Una vez que todo funcione con datos reales, ese archivo se puede borrar.
-Los imports en `api.js` van a fallar → eliminar la importación también.
 
 ---
 
 ## Roles y permisos
 
-| Rol | id | Registrar | Modificar | Anular |
-|-----|----|-----------|-----------|--------|
-| Atención | 1 | ✅ | ✅ | ❌ |
-| Técnico  | 2 | ❌ | ✅ | ❌ |
-| Admin    | 3 | ✅ | ✅ | ✅ |
+| Rol | IdRol | Registrar | Modificar | Anular | Entregar | Ver detalle |
+|-----|-------|-----------|-----------|--------|----------|-------------|
+| Admin | 1 | ✅ | ✅ | ✅ | ✅ | — |
+| Encargado | 2 | ✅ | ✅ | ✅ | ✅ | — |
+| Atención | 3 | ✅ | — | — | ✅ (desde Terminado) | ✅ |
+| Técnico | 4 | — | ✅ | — | — | — |
 
-El rol se lee de `usuario.rol` en `AuthContext`. Ajustar según la respuesta real del backend.
+Los permisos se leen en `src/hooks/usePermisos.js`.
 
 ---
 
-## Variables de entorno (futuro)
+## Estados de una orden
 
-Crear `.env` en la raíz:
 ```
-VITE_API_URL=http://localhost:55194/api
+1 — En Espera
+2 — En Reparación
+3 — Terminado
+4 — Entregado   (terminal)
+5 — Anulado     (terminal)
 ```
-Y en `src/services/api.js`:
+
+Las transiciones válidas están definidas en `ModalReparacion.jsx`:
+
 ```js
-export const API_URL = import.meta.env.VITE_API_URL
+const TRANS = { 1: [1,2,5], 2: [2,3,5], 3: [3,4], 4: [4], 5: [5] }
+```
+
+El backend valida adicionalmente por rol en `verificarTransicionEstado`.
+
+---
+
+## Módulo de reparaciones — funcionalidades principales
+
+- **Nueva orden**: cliente (búsqueda por DNI o registro), dispositivo, fallas, seña opcional con método de pago.
+- **Modificar orden**: cambio de estado con controles por rol, gestión de repuestos (inventario), mano de obra, observación técnica.
+- **Resumen financiero**: repuestos + mano de obra − seña = total a cobrar. Muestra `Pendiente...` hasta que la orden es entregada.
+- **Pago al entregar**: método de pago registrado en la transacción; visible en el detalle de órdenes entregadas.
+- **Comprobante PDF**: en el detalle de una orden entregada, botón *Descargar PDF* abre el documento en una nueva pestaña (blob preview) con los datos del dispositivo, cliente, fallas y resumen de costos.
+- **Dashboard de métricas**: resumen de órdenes por estado. Toggle oculto vía consola: `kpi()`.
+
+---
+
+## Variables de entorno
+
+El frontend no requiere `.env` en desarrollo (la URL del backend está hardcodeada en `api.js` como `http://localhost:3000/api`).
+
+Para producción, parametrizar en `src/services/api.js`:
+
+```js
+const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api'
+```
+
+Y crear `.env`:
+
+```
+VITE_API_URL=https://tu-dominio.com/api
 ```
