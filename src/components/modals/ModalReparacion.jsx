@@ -29,13 +29,12 @@ import DownloadIcon from '@mui/icons-material/Download'
 import {
   getClienteByDNI, crearOrden, actualizarOrden, getFallasPorTipo,
   getOrdenById, getRepuestosDisponibles, agregarRepuestoOrden, eliminarRepuestoOrden,
-  getPagosOrden,
+  getPagosOrden, enviarComprobanteEmail,
 } from '../../services/api'
 
 const METODOS_PAGO = [
   { id: 1, nombre: 'Efectivo' },
-  { id: 2, nombre: 'Mercado Pago (QR/Alias)' },
-  { id: 3, nombre: 'Transferencia Bancaria' },
+  { id: 2, nombre: 'Transferencia Bancaria' },
 ]
 
 // Transiciones válidas por estado actual
@@ -137,7 +136,7 @@ const ModalReparacion = ({
   const esEstadoReparacion = currentEstadoId === 2
 
   // Estados que el backend permite para cada rol
-  const ESTADOS_POR_ROL = { 3: [4, 5] }  // Atención solo puede setear Entregado o Anulado
+  const ESTADOS_POR_ROL = { 3: [4, 5], 4: [2, 3, 5] }  // Atención: Entregado/Anulado; Técnico: Reparación/Terminado/Anulado
   const estadosPermitidos = (() => {
     const porTransicion = currentEstadoId
       ? (estados ?? []).filter(e => (TRANS[currentEstadoId] ?? []).includes(e.id))
@@ -323,7 +322,7 @@ const ModalReparacion = ({
     if (!item) return
     setRepuestosNuevos(prev => {
       if (prev.find(r => r.idInventario === item.id)) return prev
-      return [...prev, { idInventario: item.id, cantidad: 1, precioCobrado: item.precio, nombre: item.nombre, marca: item.marca, modelo: item.modelo }]
+      return [...prev, { idInventario: item.id, cantidad: 1, precioCobrado: item.precio, nombre: item.nombre, marca: item.marca, modelo: item.modelo, stock: item.stock }]
     })
     setRepuestoInput('')
   }
@@ -338,7 +337,10 @@ const ModalReparacion = ({
 
   const cambiarCantidadNuevo = (idInventario, delta) =>
     setRepuestosNuevos(prev =>
-      prev.map(r => r.idInventario === idInventario ? { ...r, cantidad: Math.max(1, r.cantidad + delta) } : r)
+      prev.map(r => r.idInventario === idInventario
+        ? { ...r, cantidad: Math.min(r.stock ?? Infinity, Math.max(1, r.cantidad + delta)) }
+        : r
+      )
     )
 
   // ── Validación ────────────────────────────────────────────────────────────
@@ -351,6 +353,7 @@ const ModalReparacion = ({
       if (!form.idTipo)        return 'Seleccioná el tipo de dispositivo.'
       if (!form.idMarca)       return 'Seleccioná la marca.'
       if (!form.idModelo)      return 'Seleccioná el modelo.'
+      if (!form.imei)          return 'El IMEI del dispositivo es obligatorio.'
     }
     if (form.fallasAgregadas.length === 0) return 'Agregá al menos una falla.'
     if (form.tienePassword && !form.passwordDispositivo) return 'Ingresá la contraseña del dispositivo.'
@@ -379,7 +382,6 @@ const ModalReparacion = ({
         if (nuevoEstadoId === 3) payload.PrecioManoObra = Number(form.precioManoObra)
         if (nuevoEstadoId === 4) payload.pagoFinal = { IdMetodoPago: Number(form.idMetodoPago), IdTurnoCaja: 1 }
 
-        // Si transiciona AL estado 2 desde otro estado, cambiar primero para habilitar repuestos
         const transicionandoAState2 = nuevoEstadoId === 2 && currentEstadoId !== 2
         if (transicionandoAState2) {
           await actualizarOrden(ordenEditar.NumOrden, payload)
@@ -421,21 +423,27 @@ const ModalReparacion = ({
           }),
         })
       }
+      if (modoEdicion && targetEstadoId === 4) {
+        const pdfBase64 = buildDoc().output('datauristring').split(',')[1]
+        enviarComprobanteEmail(ordenEditar.NumOrden, pdfBase64)
+          .catch(() => {})
+      }
       onGuardado?.(); onClose()
-    } catch (e) { setError(e.message || 'Error al guardar la orden.') }
-    finally     { setLoading(false) }
+    } catch (e) {
+      setError(e.message || 'Error al guardar la orden.')
+    } finally {
+      setLoading(false)
+    }
   }
 
-  const generarPDF = () => {
-    const doc = new jsPDF()
+  const buildDoc = () => {
+    const doc   = new jsPDF()
     const azul  = [37, 99, 235]
     const gris  = [100, 116, 139]
     const negro = [15, 23, 42]
-
-    const fmt = (n) => `$${Number(n).toLocaleString('es-AR')}`
+    const fmt   = (n) => `$${Number(n).toLocaleString('es-AR')}`
     const linea = (y) => { doc.setDrawColor(226, 232, 240); doc.line(14, y, 196, y) }
 
-    // Encabezado
     doc.setFillColor(...azul)
     doc.rect(0, 0, 210, 28, 'F')
     doc.setTextColor(255, 255, 255)
@@ -445,40 +453,22 @@ const ModalReparacion = ({
     doc.text('Comprobante de Reparación', 14, 20)
     doc.text(`Orden #${ordenEditar?.NumOrden}   |   ${ordenEditar?.FechaEntrega ?? ordenEditar?.FechaEmision ?? ''}`, 196, 20, { align: 'right' })
 
-    // Sección: Dispositivo
     let y = 38
     doc.setTextColor(...azul).setFontSize(11).setFont('helvetica', 'bold')
     doc.text('DISPOSITIVO', 14, y); y += 5; linea(y); y += 6
     doc.setTextColor(...negro).setFontSize(10).setFont('helvetica', 'normal')
-    const dispRows = [
-      ['Marca',      ordenEditar?.MarcaDispositivo  || '—'],
-      ['Modelo',     ordenEditar?.ModeloDispositivo || '—'],
-      ['IMEI',       dispositivoExtra.imei           || '—'],
-      ['Contraseña', dispositivoExtra.desbloqueo     || '—'],
-    ]
-    dispRows.forEach(([lbl, val]) => {
-      doc.setFont('helvetica', 'bold').text(lbl + ':', 14, y)
-      doc.setFont('helvetica', 'normal').text(val, 55, y)
-      y += 7
-    })
+    ;[['Marca', ordenEditar?.MarcaDispositivo || '—'], ['Modelo', ordenEditar?.ModeloDispositivo || '—'],
+      ['IMEI', dispositivoExtra.imei || '—'], ['Contraseña', dispositivoExtra.desbloqueo || '—']
+    ].forEach(([lbl, val]) => { doc.setFont('helvetica', 'bold').text(lbl + ':', 14, y); doc.setFont('helvetica', 'normal').text(val, 55, y); y += 7 })
 
-    // Sección: Cliente
     y += 3; doc.setTextColor(...azul).setFontSize(11).setFont('helvetica', 'bold')
     doc.text('CLIENTE', 14, y); y += 5; linea(y); y += 6
     doc.setTextColor(...negro).setFontSize(10)
-    const clienteRows = [
-      ['DNI',      ordenEditar?.DNICliente                                    || '—'],
-      ['Nombre',   `${ordenEditar?.ApellidoCliente}, ${ordenEditar?.NombreCliente}` || '—'],
-      ['Teléfono', ordenEditar?.CelularCliente                                || '—'],
-      ['Email',    ordenEditar?.EmailCliente                                  || '—'],
-    ]
-    clienteRows.forEach(([lbl, val]) => {
-      doc.setFont('helvetica', 'bold').text(lbl + ':', 14, y)
-      doc.setFont('helvetica', 'normal').text(val, 55, y)
-      y += 7
-    })
+    ;[['DNI', ordenEditar?.DNICliente || '—'],
+      ['Nombre', `${ordenEditar?.ApellidoCliente}, ${ordenEditar?.NombreCliente}` || '—'],
+      ['Teléfono', ordenEditar?.CelularCliente || '—'], ['Email', ordenEditar?.EmailCliente || '—']
+    ].forEach(([lbl, val]) => { doc.setFont('helvetica', 'bold').text(lbl + ':', 14, y); doc.setFont('helvetica', 'normal').text(val, 55, y); y += 7 })
 
-    // Sección: Problemas reportados
     const fallas = Array.isArray(ordenEditar?.Fallas) ? ordenEditar.Fallas : []
     if (fallas.length > 0) {
       y += 3; doc.setTextColor(...azul).setFontSize(11).setFont('helvetica', 'bold')
@@ -487,20 +477,12 @@ const ModalReparacion = ({
       fallas.forEach(f => { doc.text(`• ${f}`, 18, y); y += 7 })
     }
 
-    // Sección: Resumen de costos
     y += 3; doc.setTextColor(...azul).setFontSize(11).setFont('helvetica', 'bold')
     doc.text('RESUMEN DE COSTOS', 14, y); y += 5; linea(y); y += 6
     doc.setTextColor(...negro).setFontSize(10)
-    const costoRows = [
-      ['Repuestos',    fmt(datosFinancieros.costoRepuestos)],
-      ['Mano de obra', fmt(datosFinancieros.precioManoObra)],
-    ]
+    const costoRows = [['Repuestos', fmt(datosFinancieros.costoRepuestos)], ['Mano de obra', fmt(datosFinancieros.precioManoObra)]]
     if (señaPagada > 0) costoRows.push(['Seña pagada', `− ${fmt(señaPagada)}`])
-    costoRows.forEach(([lbl, val]) => {
-      doc.setFont('helvetica', 'bold').text(lbl + ':', 14, y)
-      doc.setFont('helvetica', 'normal').text(val, 90, y, { align: 'right' })
-      y += 7
-    })
+    costoRows.forEach(([lbl, val]) => { doc.setFont('helvetica', 'bold').text(lbl + ':', 14, y); doc.setFont('helvetica', 'normal').text(val, 90, y, { align: 'right' }); y += 7 })
     y += 2; linea(y); y += 6
     doc.setFillColor(...azul)
     doc.roundedRect(14, y - 3, 76, 10, 2, 2, 'F')
@@ -508,10 +490,14 @@ const ModalReparacion = ({
     doc.text('Total cobrado:', 17, y + 4)
     doc.text(fmt(saldoEntrega), 88, y + 4, { align: 'right' })
 
-    // Pie de página
     doc.setTextColor(...gris).setFontSize(8).setFont('helvetica', 'normal')
     doc.text('Documento generado por PuntoCell', 105, 287, { align: 'center' })
 
+    return doc
+  }
+
+  const generarPDF = () => {
+    const doc  = buildDoc()
     const blob = doc.output('blob')
     const url  = URL.createObjectURL(blob)
     const tab  = window.open(url, '_blank')
@@ -604,7 +590,7 @@ const ModalReparacion = ({
                     </Alert>
                   )}
 
-                  {clienteEncontrado && (
+                  {clienteEncontrado && !clienteNuevo && (
                     <Grid container spacing={2}>
                       <Grid size={{ xs: 12, sm: 6 }}>
                         <TextField fullWidth label="Nombre *" value={form.nombreCliente} onChange={set('nombreCliente')} />
@@ -694,7 +680,7 @@ const ModalReparacion = ({
                       </IconButton>
                     </Grid>
                     <Grid size={{ xs: 12, sm: 6 }}>
-                      <TextField fullWidth label="IMEI (opcional)" value={form.imei} onChange={set('imei')}
+                      <TextField fullWidth label="IMEI *" value={form.imei} onChange={set('imei')}
                         placeholder="Ej: 356938035643809" inputProps={{ maxLength: 15 }} />
                     </Grid>
                     <Grid size={{ xs: 12, sm: 6 }}>
@@ -1139,7 +1125,8 @@ const ModalReparacion = ({
                     <Grid size={{ xs: 12, sm: 4 }}>
                       <TextField fullWidth type="date" label="Fecha de Entrega estimada"
                         value={form.fechaEntrega} onChange={set('fechaEntrega')}
-                        InputLabelProps={{ shrink: true }} />
+                        InputLabelProps={{ shrink: true }}
+                        slotProps={{ htmlInput: { min: hoy() } }} />
                     </Grid>
                   )}
 
@@ -1177,7 +1164,7 @@ const ModalReparacion = ({
                     </Grid>
                   )}
 
-                  {modoEdicion && (
+                  {modoEdicion && usuario?.rol !== 3 && (
                     <Grid size={{ xs: 12 }}>
                       <TextField fullWidth multiline rows={2} label="Observación técnica"
                         placeholder="Ej: requiere reemplazo de placa, diagnóstico completado…"

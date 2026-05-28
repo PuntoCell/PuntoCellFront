@@ -32,7 +32,9 @@ const AccionesReparacion = ({
   onBuscarDispositivo,
 }) => {
   const hayOrden    = Boolean(ordenSeleccionada)
-  const esTerminal  = [4, 5].includes(ordenSeleccionada?.IdEstadoOrden)
+  const estadoOrden = ordenSeleccionada?.IdEstadoOrden
+  const esTerminal  = [4, 5].includes(estadoOrden) ||
+    (permisos.estadoMaxEdicion != null && estadoOrden > permisos.estadoMaxEdicion)
   // Atención puede modificar únicamente órdenes en estado Terminado (3) para pasar a Entregado
   const puedeModificarBtn = permisos.puedeModificar ||
     (permisos.puedeEntregarOrden && !permisos.puedeModificar && ordenSeleccionada?.IdEstadoOrden === 3)

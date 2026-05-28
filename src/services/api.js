@@ -164,7 +164,9 @@ export const getEstadosOrden = async () => {
 
 export const getTiposDispositivo = async () => {
   const res = await fetchApi('/inventario/categoria-articulos')
-  return (res?.data ?? []).map(c => ({ id: Number(c.Id), nombre: c.Nombre }))
+  return (res?.data ?? [])
+    .filter(c => c.EsDispositivo === true || c.EsDispositivo === 1)
+    .map(c => ({ id: Number(c.Id), nombre: c.Nombre }))
 }
 
 export const getMarcas = async () => {
@@ -255,6 +257,12 @@ export const agregarRepuestoOrden = (datos) =>
 
 export const eliminarRepuestoOrden = (id) =>
   fetchApi(`/reparaciones/repuestos-orden/${id}`, { method: 'DELETE' })
+
+export const enviarComprobanteEmail = (idOrden, pdfBase64) =>
+  fetchApi(`/reparaciones/ordenes-reparacion/${idOrden}/testemail`, {
+    method: 'POST',
+    body: JSON.stringify({ pdfBase64 }),
+  })
 
 export const getPagosOrden = async (idOrden) => {
   const res = await fetchApi('/reparaciones/pagos-reparacion')
