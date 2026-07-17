@@ -164,7 +164,9 @@ export const getEstadosOrden = async () => {
 
 export const getTiposDispositivo = async () => {
   const res = await fetchApi('/inventario/categoria-articulos')
-  return (res?.data ?? []).map(c => ({ id: Number(c.Id), nombre: c.Nombre }))
+  return (res?.data ?? [])
+    .filter(c => c.EsDispositivo === true || c.EsDispositivo === 1)
+    .map(c => ({ id: Number(c.Id), nombre: c.Nombre }))
 }
 
 export const getMarcas = async () => {
@@ -256,8 +258,50 @@ export const agregarRepuestoOrden = (datos) =>
 export const eliminarRepuestoOrden = (id) =>
   fetchApi(`/reparaciones/repuestos-orden/${id}`, { method: 'DELETE' })
 
+export const enviarComprobanteEmail = (idOrden, pdfBase64) =>
+  fetchApi(`/reparaciones/ordenes-reparacion/${idOrden}/testemail`, {
+    method: 'POST',
+    body: JSON.stringify({ pdfBase64 }),
+  })
+
 export const getPagosOrden = async (idOrden) => {
   const res = await fetchApi('/reparaciones/pagos-reparacion')
   const todos = res?.data ?? []
   return todos.filter(p => p.IdOrdenReparacion === idOrden)
+}
+
+// ─── ESTADÍSTICAS ─────────────────────────────────────────────────────────────
+
+export const getMarcasReparadas = async (limit) => {
+  const qs = limit !== undefined ? `?limit=${limit}` : ''
+  const res = await fetchApi(`/estadisticas/marca-mas-reparada${qs}`)
+  return res?.data ?? []
+}
+
+export const getDispositivosReparados = async (limit) => {
+  const qs = limit !== undefined ? `?limit=${limit}` : ''
+  const res = await fetchApi(`/estadisticas/dispositivo-mas-reparado${qs}`)
+  return res?.data ?? []
+}
+
+export const getRepuestosUsados = async (limit) => {
+  const qs = limit !== undefined ? `?limit=${limit}` : ''
+  const res = await fetchApi(`/estadisticas/repuesto-mas-usado${qs}`)
+  return res?.data ?? []
+}
+
+export const getFallasRepetidas = async (limit) => {
+  const qs = limit !== undefined ? `?limit=${limit}` : ''
+  const res = await fetchApi(`/estadisticas/falla-mas-repetida${qs}`)
+  return res?.data ?? []
+}
+
+export const getFinanzasResumen = async () => {
+  const res = await fetchApi('/estadisticas/finanzas')
+  return res?.data ?? null
+}
+
+export const getDashboardMetricas = async () => {
+  const res = await fetchApi('/estadisticas/dashboard')
+  return res?.data ?? null
 }

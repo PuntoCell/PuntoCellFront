@@ -4,11 +4,20 @@ import ReparacionesPage from './pages/ReparacionesPage'
 import LoginPage from './pages/LoginPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import DashboardPage from './pages/DashboardPage'
 
 const ProtectedRoute = ({ children }) => {
   const { usuario, loading } = useAuth()
   if (loading) return null
   if (!usuario) return <Navigate to="/login" replace />
+  return children
+}
+
+const AdminRoute = ({ children }) => {
+  const { usuario, loading } = useAuth()
+  if (loading) return null
+  if (!usuario) return <Navigate to="/login" replace />
+  if (usuario.rol !== 1 && usuario.rol !== 2) return <Navigate to="/" replace />
   return children
 }
 
@@ -24,6 +33,14 @@ const App = () => (
           <ProtectedRoute>
             <ReparacionesPage />
           </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/dashboard"
+        element={
+          <AdminRoute>
+            <DashboardPage />
+          </AdminRoute>
         }
       />
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,6 +1,7 @@
 import { AppBar, Toolbar, Typography, Button, Box, Avatar, Divider, Tooltip } from '@mui/material'
 import BuildIcon from '@mui/icons-material/Build'
 import LogoutIcon from '@mui/icons-material/Logout'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 const ROL_CONFIG = {
@@ -10,12 +11,41 @@ const ROL_CONFIG = {
   4: { label: 'Técnico',   color: '#8b5cf6', bg: '#f5f3ff' },
 }
 
+const NavLink = ({ label, active, onClick }) => (
+  <Box
+    onClick={onClick}
+    role="button"
+    tabIndex={0}
+    onKeyDown={(e) => e.key === 'Enter' && onClick()}
+    sx={{
+      px: 1.5, py: 0.6,
+      borderRadius: 2,
+      cursor: 'pointer',
+      fontSize: '0.8rem',
+      fontWeight: 600,
+      color: active ? '#f1f5f9' : '#64748b',
+      backgroundColor: active ? 'rgba(255,255,255,0.08)' : 'transparent',
+      transition: 'color 0.15s, background-color 0.15s',
+      userSelect: 'none',
+      '&:hover': {
+        color: active ? '#f1f5f9' : '#cbd5e1',
+        backgroundColor: active ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.05)',
+      },
+    }}
+  >
+    {label}
+  </Box>
+)
+
 const Navbar = () => {
   const { usuario, cerrarSesion } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
   const rol = ROL_CONFIG[usuario?.rol] ?? ROL_CONFIG[3]
   const iniciales = usuario?.user
     ? usuario.user.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase()
     : '?'
+  const esAdminOEncargado = usuario?.rol === 1 || usuario?.rol === 2
 
   return (
     <AppBar
@@ -55,10 +85,21 @@ const Navbar = () => {
         {/* Separator */}
         <Divider orientation="vertical" flexItem sx={{ borderColor: 'rgba(255,255,255,0.08)', mx: 1.5 }} />
 
-        {/* Page label */}
-        <Typography sx={{ color: '#64748b', fontSize: '0.8rem', fontWeight: 600, display: { xs: 'none', md: 'block' } }}>
-          Gestión de Órdenes
-        </Typography>
+        {/* Nav links */}
+        <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 0.5 }}>
+          <NavLink
+            label="Gestión de Órdenes"
+            active={location.pathname === '/'}
+            onClick={() => navigate('/')}
+          />
+          {esAdminOEncargado && (
+            <NavLink
+              label="Dashboard"
+              active={location.pathname === '/dashboard'}
+              onClick={() => navigate('/dashboard')}
+            />
+          )}
+        </Box>
 
         <Box sx={{ flex: 1 }} />
 
