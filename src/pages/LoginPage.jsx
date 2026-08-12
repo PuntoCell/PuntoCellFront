@@ -92,7 +92,7 @@ const STYLES = `
 const TEST_USER = { usuario: 'jgonzales', password: 'admin123' }
 
 export default function LoginPage() {
-  const { login } = useAuth()
+  const { login, usuario, loading: authLoading } = useAuth()
   const navigate   = useNavigate()
 
   const [darkMode,      setDarkMode]      = useState(false)
@@ -103,6 +103,12 @@ export default function LoginPage() {
   const [success,       setSuccess]       = useState(false)
   const [form,          setForm]          = useState({ usuario: '', password: '' })
   const fabRef = useRef(null)
+
+  // Ya hay una sesión válida (token) → directo a la app, sin pasar por el form.
+  // (!success evita pisar la animación de éxito cuando el login se acaba de hacer desde este form)
+  useEffect(() => {
+    if (!authLoading && usuario && !success) navigate('/app', { replace: true })
+  }, [authLoading, usuario, success, navigate])
 
   useEffect(() => {
     if (document.getElementById('pc-login-styles')) return
@@ -116,7 +122,7 @@ export default function LoginPage() {
   // Navega al sistema tras la animación de éxito
   useEffect(() => {
     if (!success) return
-    const id = setTimeout(() => navigate('/'), 1500)
+    const id = setTimeout(() => navigate('/app'), 1500)
     return () => clearTimeout(id)
   }, [success, navigate])
 

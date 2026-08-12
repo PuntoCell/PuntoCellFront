@@ -36,6 +36,7 @@ const ReparacionesPage = () => {
   const [modalBuscar,          setModalBuscar]          = useState(false)
   const [modalBuscarDispositivo, setModalBuscarDispositivo] = useState(false)
   const [confirmarAnular,  setConfirmarAnular]  = useState(false)
+  const [clienteGuardadoTrigger, setClienteGuardadoTrigger] = useState(0)
 
   const [showMetrics, setShowMetrics] = useState(true)
 
@@ -66,6 +67,15 @@ const ReparacionesPage = () => {
       
 
       <Container maxWidth="xl" sx={{ py: 4, px: { xs: 2, sm: 3 } }}>
+
+        <Box sx={{ mb: 3 }}>
+          <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.35rem', sm: '1.6rem' }, color: '#0f172a', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+            Reparaciones
+          </Typography>
+          <Typography sx={{ fontSize: '0.85rem', color: '#64748b', mt: 0.5 }}>
+            Gestión de órdenes de reparación
+          </Typography>
+        </Box>
 
         {showMetrics && <DashboardMetrics metricas={metricas} loading={loading} />}
 
@@ -109,6 +119,7 @@ const ReparacionesPage = () => {
         onGuardado={handleGuardado}
         onAbrirRegistroCliente={(dni) => setModalCliente({ open: true, dniInicial: dni ?? '' })}
         onAbrirRegistroDispositivo={() => setModalDispositivo(true)}
+        clienteGuardadoTrigger={clienteGuardadoTrigger}
       />
 
       <ModalBuscarCliente open={modalBuscar} onClose={() => setModalBuscar(false)} />
@@ -126,7 +137,7 @@ const ReparacionesPage = () => {
         onClose={() => setModalCliente((s) => ({ ...s, open: false }))}
         localidades={catalogos.localidades}
         dniInicial={modalCliente.dniInicial}
-        onClienteGuardado={() => notify('Cliente registrado exitosamente.')}
+        onClienteGuardado={() => { notify('Cliente registrado exitosamente.'); setClienteGuardadoTrigger((t) => t + 1) }}
       />
 
       <ModalRegistroDispositivo

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Box, Typography, IconButton } from '@mui/material';
 import {
   Storefront,
@@ -17,10 +17,10 @@ import {
   Build,     // Icono para Reparaciones
 } from '@mui/icons-material';
 
-import Navbar from '../components/layout/Navbar';
-
 // Importamos el contexto de autenticación del proyecto base
 import { useAuth } from '../context/AuthContext';
+
+const ROL_LABELS = { 1: 'Admin', 2: 'Encargado', 3: 'Atención', 4: 'Técnico' }
 
 const menuItems = [
   {
@@ -93,21 +93,17 @@ const menuItems = [
 
 export default function AppLayout() {
   const location = useLocation();
-  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   
   // Extraemos el usuario actual y la función de logout real
-  const { usuario, logoutUsuario } = useAuth();
+  const { usuario, cerrarSesion } = useAuth();
 
   const closeMobileMenu = () => {
     setMobileOpen(false);
   };
 
-  const handleLogout = async () => {
-    await logoutUsuario();
-    navigate('/login');
-  };
+  const handleLogout = () => { cerrarSesion(); };
 
   // Filtramos el menú basándonos en el rol del usuario actual
   const menuFiltrado = menuItems.filter((item) => {
@@ -272,14 +268,26 @@ export default function AppLayout() {
         {/* Footer */}
         <Box sx={{ p: 2, borderTop: '1px solid #1e293b' }}>
           {/* Mostramos info del usuario logueado */}
-          {(!collapsed || mobileOpen) && usuario && (
-            <Box sx={{ px: 2, pb: 2, mb: 1, borderBottom: '1px dashed #1e293b' }}>
-              <Typography sx={{ color: 'white', fontWeight: 600, fontSize: '0.875rem' }}>
-                {usuario.nombre || 'Usuario'}
-              </Typography>
-              <Typography sx={{ color: '#64748b', fontSize: '0.75rem', textTransform: 'capitalize' }}>
-                {usuario.rol === 1 || usuario.rol === 2 ? 'Administrador' : 'Empleado'}
-              </Typography>
+          {usuario && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, px: 2, pb: 2, mb: 1, borderBottom: '1px dashed #1e293b' }}>
+              <Box sx={{
+                width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                bgcolor: '#1e293b', border: '2px solid #334155',
+                color: 'white', fontSize: '0.8rem', fontWeight: 800,
+              }}>
+                {usuario.user ? usuario.user.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase() : '?'}
+              </Box>
+              {(!collapsed || mobileOpen) && (
+                <Box sx={{ overflow: 'hidden' }}>
+                  <Typography sx={{ color: 'white', fontWeight: 600, fontSize: '0.875rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {usuario.user || 'Usuario'}
+                  </Typography>
+                  <Typography sx={{ color: '#64748b', fontSize: '0.75rem' }}>
+                    {ROL_LABELS[usuario.rol] ?? 'Empleado'}
+                  </Typography>
+                </Box>
+              )}
             </Box>
           )}
 
@@ -341,9 +349,6 @@ export default function AppLayout() {
           </Box>
         </Box>
 
-
-        {/* Navbar */}
-        <Navbar />
 
         {/* Pages */}
         <Outlet />

@@ -36,7 +36,7 @@ export const fetchApi = async (endpoint, options = {}) => {
 
 // ─── AUTH (siempre real — nunca mock) ────────────────────────────────────────
 
-/*export const loginUsuario = async (identificador, pwd) => {
+export const loginUsuario = async (identificador, pwd) => {
   const res = await fetch(`${API_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -46,26 +46,7 @@ export const fetchApi = async (endpoint, options = {}) => {
   const data = await res.json()
   if (!res.ok) throw new Error(data.message || `Error ${res.status}`)
   return data
-}*/
-
-export const loginUsuario = async (identificador, pwd) => {
-  // 🚀 INICIO DE MOCK ABSOLUTO: Entra directo sin consultar al backend
-  console.warn('⚠️ MOCK ACTIVADO: Forzando inicio de sesión');
-  
-  // Simulamos un pequeñísimo delay de red para que los estados de carga no se rompan
-  await new Promise(resolve => setTimeout(resolve, 300));
-  
-  localStorage.setItem('pc_usuario', 'sesion-mockeada-1234');
-
-  return {
-    Id: 999,
-    Nombre: 'Usuario',
-    Apellido: 'Prueba',
-    Email: 'admin@puntocell.com',
-    rol: 1, // Rol de Admin para tener acceso total
-    EsCliente: false
-  };
-};
+}
 
 export const logoutUsuario = () =>
   fetchApi('/auth/logout', { method: 'POST' })

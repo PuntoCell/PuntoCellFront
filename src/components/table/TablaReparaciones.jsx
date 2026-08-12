@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TableSortLabel, Typography,
+  TableHead, TableRow, TableSortLabel, TablePagination, Typography,
   Skeleton, Box, Paper,
 } from '@mui/material'
 import EstadoChip from './EstadoChip'
@@ -33,6 +33,8 @@ const sortVal = (row, id) => {
 const TablaReparaciones = ({ ordenes, loading, onRowClick, ordenSeleccionada }) => {
   const [sortCol, setSortCol] = useState('NumOrden')
   const [sortDir, setSortDir] = useState('desc')
+  const [page, setPage] = useState(0)
+  const [rowsPerPage, setRowsPerPage] = useState(10)
 
   const handleSort = (col) => {
     if (sortCol === col) setSortDir((d) => d === 'asc' ? 'desc' : 'asc')
@@ -45,6 +47,11 @@ const TablaReparaciones = ({ ordenes, loading, onRowClick, ordenSeleccionada }) 
     if (va > vb) return sortDir === 'asc' ? 1 : -1
     return 0
   })
+
+  // Clamp por si cambiaron los filtros y la página actual quedó fuera de rango
+  const pageCount = Math.max(1, Math.ceil(sorted.length / rowsPerPage))
+  const safePage = Math.min(page, pageCount - 1)
+  const paginados = sorted.slice(safePage * rowsPerPage, safePage * rowsPerPage + rowsPerPage)
 
   return (
     <Box>
@@ -123,7 +130,7 @@ const TablaReparaciones = ({ ordenes, loading, onRowClick, ordenSeleccionada }) 
                   </TableCell>
                 </TableRow>
               ) : (
-                sorted.map((orden) => {
+                paginados.map((orden) => {
                   const sel = ordenSeleccionada?.NumOrden === orden.NumOrden
                   return (
                     <TableRow
@@ -198,6 +205,21 @@ const TablaReparaciones = ({ ordenes, loading, onRowClick, ordenSeleccionada }) 
             </TableBody>
           </Table>
         </TableContainer>
+
+        {!loading && sorted.length > 0 && (
+          <TablePagination
+            component="div"
+            count={sorted.length}
+            page={safePage}
+            onPageChange={(_, newPage) => setPage(newPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(e) => { setRowsPerPage(Number(e.target.value)); setPage(0) }}
+            rowsPerPageOptions={[10, 25, 50, 100]}
+            labelRowsPerPage="Filas por página"
+            labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`}
+            sx={{ borderTop: '1.5px solid #e2e8f0' }}
+          />
+        )}
       </Paper>
     </Box>
   )

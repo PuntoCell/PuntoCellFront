@@ -99,7 +99,7 @@ const ModalReparacion = ({
   open, onClose, modoEdicion, modoSoloLectura = false, ordenEditar,
   localidades, tipos, marcasPorTipo, dispositivosPorTipoYMarca,
   estados, usuario, onGuardado, onAbrirRegistroCliente,
-  onAbrirRegistroDispositivo,
+  onAbrirRegistroDispositivo, clienteGuardadoTrigger,
 }) => {
   const clienteIdRef = useRef(null)
   const [form, setForm]                           = useState(EMPTY)
@@ -307,6 +307,12 @@ const ModalReparacion = ({
     } catch { setError('Error al buscar el cliente.') }
     finally   { setBuscandoCliente(false) }
   }
+
+  // Al volver de "Registrar ahora" con el cliente ya guardado, re-busca solo
+  useEffect(() => {
+    if (!open || !clienteGuardadoTrigger) return
+    buscarCliente()
+  }, [clienteGuardadoTrigger])
 
   // ── Fallas ────────────────────────────────────────────────────────────────
   const agregarFalla = () => {
